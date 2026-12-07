@@ -1,0 +1,147 @@
+{
+  "uid": "nyc-weather",
+  "title": "NYC Weather",
+  "timezone": "utc",
+  "refresh": "1m",
+  "time": { "from": "2023-01-01T00:00:00.000Z", "to": "now-1y/y" },
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Current temperature",
+      "gridPos": { "x": 0, "y": 0, "w": 5, "h": 6 },
+      "datasource": { "type": "influxdb", "uid": "influxdb" },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"weather\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"weather\" and r._field == \"temp\")\n  |> last()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "color": { "mode": "fixed", "fixedColor": "text" }
+        },
+        "overrides": []
+      },
+      "options": { "graphMode": "none", "colorMode": "value" }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Minutes since last job run",
+      "gridPos": { "x": 5, "y": 0, "w": 5, "h": 6 },
+      "datasource": { "type": "influxdb", "uid": "influxdb" },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"weather\")\n  |> range(start: -30d)\n  |> filter(fn: (r) => r._measurement == \"job_run\")\n  |> last()\n  |> map(fn: (r) => ({_value: (int(v: now()) - int(v: r._time)) / 60000000000}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 10 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": { "graphMode": "none", "colorMode": "value" }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Temperature and feels like (New York time)",
+      "gridPos": { "x": 10, "y": 0, "w": 14, "h": 6 },
+      "datasource": { "type": "influxdb", "uid": "influxdb" },
+      "timeFrom": "24h",
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"weather\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"weather\" and (r._field == \"temp\" or r._field == \"feels_like\"))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "celsius", "custom": { "lineWidth": 2 } },
+        "overrides": []
+      },
+      "options": { "timezone": ["America/New_York"] }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Average temperature by day",
+      "gridPos": { "x": 0, "y": 6, "w": 24, "h": 8 },
+      "datasource": { "type": "influxdb", "uid": "influxdb" },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"weather\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"weather_history\" and r._field == \"temp\")\n  |> aggregateWindow(every: 1d, fn: mean, timeSrc: \"_start\")"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "celsius" },
+        "overrides": []
+      },
+      "options": { "legend": { "showLegend": false } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Rainy hours by month",
+      "gridPos": { "x": 0, "y": 14, "w": 10, "h": 8 },
+      "datasource": { "type": "influxdb", "uid": "influxdb" },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"weather\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"weather_history\" and r._field == \"is_rain\")\n  |> aggregateWindow(every: 1mo, fn: sum, timeSrc: \"_start\")"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "rainy hours",
+          "custom": { "drawStyle": "bars", "fillOpacity": 80, "barAlignment": 1 }
+        },
+        "overrides": []
+      },
+      "options": { "legend": { "showLegend": false } }
+    },
+    {
+      "id": 6,
+      "type": "barchart",
+      "title": "Hours by temperature category",
+      "gridPos": { "x": 10, "y": 14, "w": 7, "h": 8 },
+      "datasource": { "type": "influxdb", "uid": "influxdb" },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"weather\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"weather_history\" and r._field == \"temp_cat\")\n  |> duplicate(column: \"_value\", as: \"category\")\n  |> group(columns: [\"category\"])\n  |> count()\n  |> group()\n  |> sort(columns: [\"_value\"], desc: true)"
+        }
+      ],
+      "fieldConfig": { "defaults": { "displayName": "hours" }, "overrides": [] },
+      "options": { "legend": { "showLegend": false } }
+    },
+    {
+      "id": 7,
+      "type": "barchart",
+      "title": "Hours by wind strength",
+      "gridPos": { "x": 17, "y": 14, "w": 7, "h": 8 },
+      "datasource": { "type": "influxdb", "uid": "influxdb" },
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"weather\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"weather_history\" and r._field == \"wind_cat\")\n  |> duplicate(column: \"_value\", as: \"category\")\n  |> group(columns: [\"category\"])\n  |> count()\n  |> group()\n  |> sort(columns: [\"_value\"], desc: true)"
+        }
+      ],
+      "fieldConfig": { "defaults": { "displayName": "hours" }, "overrides": [] },
+      "options": { "legend": { "showLegend": false } }
+    }
+  ]
+}
